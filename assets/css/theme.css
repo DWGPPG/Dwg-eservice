@@ -4164,3 +4164,5 @@ button.wc-ag { cursor: pointer; } button.wc-ag:hover b { text-decoration: underl
 @media (max-width: 720px) { [data-theme] .ts-cal { margin: 6px 16px 4px; } }
 .wc-form label.wc-check { display: flex !important; flex-direction: row !important; justify-content: flex-start !important; align-items: center; gap: 8px; grid-template-columns: none !important; width: auto; }
 .wc-form label.wc-check input { width: 16px !important; height: 16px; margin: 0; flex: none; }
+.wc-readonly { margin-left: auto; font-size: 12px; color: var(--muted); padding: 5px 12px; border-radius: 999px; border: 1px dashed var(--line-strong); }
+.requester-track .section-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

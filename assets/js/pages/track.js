@@ -225,16 +225,26 @@ function viewToggleHtml() {
   </div>`;
 }
 
+
 function bindViewToggle(view, state) {
   view.querySelectorAll("[data-track-view]").forEach((btn) => btn.addEventListener("click", () => {
     if (trackView === btn.dataset.trackView) return;
     trackView = btn.dataset.trackView;
-    renderWorkbookTrack(view, state);
+    rerenderTrack(view, state);
   }));
+}
+
+/** เปิดมุมมองปฏิทินจากลิงก์ #/track?view=cal&who=… */
+function takeCalendarQuery(state) {
+  if (state.routeQuery?.get("view") !== "cal") return;
+  trackView = "calendar";
+  calWho = String(state.routeQuery.get("who") || "").toLowerCase();
+  state.routeQuery.delete("view");
 }
 
 function renderCalendarView(view, state) {
   view._workbookEvents?.abort(); // ปิดตัวจับเหตุการณ์ของมุมมองตาราง
+  _requesterAbortMap.get(view)?.abort();
   view.innerHTML = `
     <section class="content-section track-workbook track-calendar">
       <div class="section-header">
@@ -253,17 +263,13 @@ function renderCalendarView(view, state) {
   calWho = "";
   if (!calListenerBound) {
     calListenerBound = true;
-    onCalendarChange(() => { if (state.currentRoute === "/track" && trackView === "calendar") { const v = document.querySelector("#app-view"); if (v) renderWorkbookTrack(v, state); } });
+    onCalendarChange(() => { if (state.currentRoute === "/track" && trackView === "calendar") { const v = document.querySelector("#app-view"); if (v) rerenderTrack(v, state); } });
   }
-  refreshActivities().then((changed) => { if (changed && state.currentRoute === "/track" && trackView === "calendar") renderWorkbookTrack(view, state); }).catch(() => {});
+  refreshActivities().then((changed) => { if (changed && state.currentRoute === "/track" && trackView === "calendar") rerenderTrack(view, state); }).catch(() => {});
 }
 
 function renderWorkbookTrack(view, state) {
-  if (state.routeQuery?.get("view") === "cal") {
-    trackView = "calendar";
-    calWho = String(state.routeQuery.get("who") || "").toLowerCase();
-    state.routeQuery.delete("view");
-  }
+  takeCalendarQuery(state);
   if (trackView === "calendar") { renderCalendarView(view, state); return; }
   const myAll   = state.requests.filter((item) => isMine(item, state));
   const deptAll = state.requests;
@@ -1144,6 +1150,8 @@ function renderDeptRow(item) {
 }
 
 function renderRequesterTrack(view, state) {
+  takeCalendarQuery(state);
+  if (trackView === "calendar") { renderCalendarView(view, state); return; }
   const myItems = state.requests.filter((item) =>
     String(item.requesterEmail || "").toLowerCase() === String(state.user?.email || "").toLowerCase()
   );
@@ -1218,6 +1226,7 @@ function renderRequesterTrack(view, state) {
             ? `งานของฉัน — งานปัจจุบัน ${active.length} รายการ`
             : `งานในฝ่าย — ${deptRows.length} รายการ`}</span>
         </h2>
+        ${viewToggleHtml()}
       </div>
       ${pendingBannerHtml()}
 
@@ -1339,6 +1348,7 @@ function renderRequesterTrack(view, state) {
   });
 
   bindRequesterReviewEvents(view, state);
+  bindViewToggle(view, state);
   bindReviewInteractions(view, state);
 }
 

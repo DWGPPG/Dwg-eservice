@@ -58,7 +58,7 @@ function itemLine(it, who) {
 
 function legendHtml() {
   return `<div class="wc-legend">${WORK_TYPES.map((w) => `<span><i style="background:${w.color}"></i>${escapeHtml(w.label)}</span>`).join("")}
-    ${isDrawingStaff() ? `<span><i class="is-act" style="background:${ACT_COLOR}"></i>กิจกรรม</span>` : ""}
+    <span><i class="is-act" style="background:${ACT_COLOR}"></i>กิจกรรม</span>
     <span class="wc-legend-note">🔁 ตีกลับแก้ไข · ขีดฆ่า = ส่งแล้ว · แดง = เกินกำหนด</span></div>`;
 }
 
@@ -109,7 +109,7 @@ const full = { month: null, sel: "", who: "" };
 export function mountFullCalendar(el, opt) {
   const myEmail = norm(state.user?.email);
   if (opt.who) full.who = opt.who;
-  if (!full.who) full.who = myEmail;
+  if (!full.who) full.who = isDrawingStaff() ? myEmail : "all"; // ผู้ส่งคำร้องเริ่มที่ทั้งฝ่าย
   if (!full.month) { const t = new Date(); full.month = new Date(t.getFullYear(), t.getMonth(), 1); }
   if (!full.sel) full.sel = toDateKey(new Date());
   const team = getDrawingTeamMembers();
@@ -129,13 +129,14 @@ export function mountFullCalendar(el, opt) {
           <button type="button" class="wc-nav" data-wc-step="1" aria-label="เดือนถัดไป">›</button>
           <button type="button" class="wc-pill" data-wc-today>วันนี้</button>
           <span class="wc-gap"></span>
-          <button type="button" class="wc-pill ${full.who === myEmail ? "is-on" : ""}" data-wc-who="${escapeHtml(myEmail)}">ของฉัน</button>
+          ${isDrawingStaff() ? `<button type="button" class="wc-pill ${full.who === myEmail ? "is-on" : ""}" data-wc-who="${escapeHtml(myEmail)}">ของฉัน</button>` : ""}
           <button type="button" class="wc-pill ${full.who === "all" ? "is-on" : ""}" data-wc-who="all">👥 ทั้งฝ่าย</button>
           <select class="wc-select" data-wc-person aria-label="ดูปฏิทินของ">
             <option value="">ดูของ…</option>
             ${team.map((m) => `<option value="${escapeHtml(norm(m.email))}" ${norm(m.email) === full.who ? "selected" : ""}>${escapeHtml(m.name || m.email)}</option>`).join("")}
           </select>
-          ${canEditFor(full.who === "all" ? myEmail : full.who) ? `<button type="button" class="primary-button wc-add" data-wc-add="${full.sel}">+ เพิ่มกิจกรรม</button>` : ""}
+          ${canEditFor(full.who === "all" ? myEmail : full.who) ? `<button type="button" class="primary-button wc-add" data-wc-add="${full.sel}">+ เพิ่มกิจกรรม</button>`
+            : `<span class="wc-readonly">👁️ ดูอย่างเดียว</span>`}
         </div>
         ${legendHtml()}
         <div class="wc-dow">${DOW.map((d) => `<span>${d}</span>`).join("")}</div>
@@ -211,7 +212,7 @@ export function mountMiniCalendar(el, opt) {
     const hol = holidayMap();
     const today = toDateKey(new Date());
     const cur = mini.month.getMonth();
-    const full = isDrawingStaff() ? `#/track?view=cal&who=${encodeURIComponent(who)}` : "";
+    const full = `#/track?view=cal&who=${encodeURIComponent(who)}`;
     el.innerHTML = `<div class="wc-mini-head">
         <b>📅 ${escapeHtml(monthTitle(mini.month, true))}</b>
         <button type="button" class="wc-nav is-sm" data-mc-step="-1" aria-label="เดือนก่อน">‹</button>
