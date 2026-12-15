@@ -11,6 +11,7 @@ import { escapeHtml } from "../utils.js";
 import { toDateKey } from "../services/due-date.js";
 import { isProposalType, leaveOf, ownersFor, personName } from "../services/owner-service.js";
 import { LEVELS, personLoad, thresholds } from "../services/workload-service.js";
+import { actType, teamActivitiesOn } from "../services/calendar-service.js";
 
 // งานที่ยัง "ต้องส่ง" (ฝ่ายเขียนแบบยังไม่ส่งงาน)
 const OPEN = new Set([STATUS.PENDING, STATUS.INPROGRESS_LV1, STATUS.APPROVED, STATUS.WORKING, STATUS.MGR_REJECTED].filter(Boolean));
@@ -48,7 +49,9 @@ export function dueWorkloadHtml(projectName, requestType, dueKeys) {
   const card = (o) => {
     const leaveBadge = (key) => {
       const lv = leaveOf(o.email, key);
-      return lv ? `<span class="dw-leave">🏖️ ลา${escapeHtml(lv.Period || "")}</span>` : "";
+      const acts = teamActivitiesOn(o.email, key);
+      return (lv ? `<span class="dw-leave">🏖️ ลา${escapeHtml(lv.Period || "")}</span>` : "")
+        + (acts.length ? `<span class="dw-leave" title="${escapeHtml(acts.map((a) => `${a.allDay ? "ทั้งวัน" : `${a.start}–${a.end}`} ${a.title}`).join("\n"))}">${actType(acts[0].type).icon} ${escapeHtml(acts.length > 1 ? `${acts.length} กิจกรรม` : acts[0].title)}</span>` : "");
     };
     return `<div class="dw-person">
       <div class="dw-name">👤 ${escapeHtml(o.name || personName(o.email))}${o.source === "history" ? ` <small>(จากประวัติงาน)</small>` : ""}</div>
@@ -75,7 +78,7 @@ export function dueWorkloadHtml(projectName, requestType, dueKeys) {
     <div class="dw-title">📊 ภาระงานของผู้รับผิดชอบในวันกำหนดส่ง${proposal ? " <small>(งาน Proposal — แสดงผู้รับผิดชอบทุกคน)</small>" : ""}</div>
     <div class="dw-grid ${owners.length > 1 ? "is-multi" : ""}">${owners.map(card).join("")}</div>
     ${proposal ? dates.map((key) => { const n = unassignedProposal(key).length; return n ? `<p class="dw-note">📋 Proposal ที่ยังรอรับงานและต้องส่ง ${escapeHtml(thDate(key))}: <b>${n}</b> งาน</p>` : ""; }).join("") : ""}
-    ${anyHigh ? `<p class="dw-warn">⚠️ วันกำหนดส่งที่เลือกมีงานค้างมาก หรือผู้รับผิดชอบลา — พิจารณาเลื่อนวันเพื่อให้ได้งานตามกำหนด (กด "แก้ไข" เพื่อเปลี่ยนวัน)</p>` : ""}
+    ${anyHigh ? `<p class="dw-warn">⚠️ วันกำหนดส่งที่เลือกมีงานค้างมาก หรือผู้รับผิดชอบลา/ติดกิจกรรม — พิจารณาเลื่อนวันเพื่อให้ได้งานตามกำหนด (กด "แก้ไข" เพื่อเปลี่ยนวัน)</p>` : ""}
     <p class="dw-hint">เกณฑ์ (ISO 9001/45001): งานส่งวันเดียวกัน ปกติ ≤ ${t.due[0]} · ปานกลาง ${t.due[0] + 1}${t.due[1] > t.due[0] + 1 ? `–${t.due[1]}` : ""} · สูง ≥ ${t.due[1] + 1} — งานค้างทั้งหมด ปกติ ≤ ${t.open[0]} · ปานกลาง ${t.open[0] + 1}–${t.open[1]} · สูง ≥ ${t.open[1] + 1} · ลาครึ่งวันเกณฑ์ลดครึ่งหนึ่ง</p>
   </section>`;
 }

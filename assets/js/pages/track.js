@@ -25,6 +25,8 @@ import { escapeHtml, formatDate, formatDateOnly, minDueDateKey, projectKey, SAME
 import { hydrateRequesterFiles, renderFileGroups } from "../services/file-service.js";
 import { navigate } from "../router.js";
 import { state as appState } from "../state.js";
+import { mountFullCalendar } from "../components/work-calendar.js";
+import { onCalendarChange, refreshActivities } from "../services/calendar-service.js";
 
 const WORK_STATUS_OPTIONS = [
   { value: STATUS.APPROVED, label: "🔵 รอดำเนินการ" },
@@ -211,7 +213,58 @@ function filterByColumnStatus(items) {
   return items.filter((item) => item.status === columnStatusFilter);
 }
 
+// มุมมองหน้าติดตามงาน: ตาราง / ปฏิทิน
+var trackView = "table";
+var calWho = "";
+var calListenerBound = false;
+
+function viewToggleHtml() {
+  return `<div class="track-view-toggle" role="tablist" aria-label="มุมมอง">
+    <button type="button" class="${trackView === "table" ? "is-on" : ""}" data-track-view="table">📋 ตาราง</button>
+    <button type="button" class="${trackView === "calendar" ? "is-on" : ""}" data-track-view="calendar">📅 ปฏิทิน</button>
+  </div>`;
+}
+
+function bindViewToggle(view, state) {
+  view.querySelectorAll("[data-track-view]").forEach((btn) => btn.addEventListener("click", () => {
+    if (trackView === btn.dataset.trackView) return;
+    trackView = btn.dataset.trackView;
+    renderWorkbookTrack(view, state);
+  }));
+}
+
+function renderCalendarView(view, state) {
+  view._workbookEvents?.abort(); // ปิดตัวจับเหตุการณ์ของมุมมองตาราง
+  view.innerHTML = `
+    <section class="content-section track-workbook track-calendar">
+      <div class="section-header">
+        <h2>ติดตามงาน <span class="requester-result-count">ปฏิทินกำหนดส่ง + กิจกรรม</span></h2>
+        ${viewToggleHtml()}
+      </div>
+      ${pendingBannerHtml()}
+      ${mgrBannerHtml()}
+      <div id="wc-full"></div>
+    </section>`;
+  bindViewToggle(view, state);
+  mountFullCalendar(view.querySelector("#wc-full"), {
+    who: calWho,
+    onOpenRequest: (no) => { const r = state.requests.find((x) => x.requestNo === no); if (r) openRequestDetail(r); },
+  });
+  calWho = "";
+  if (!calListenerBound) {
+    calListenerBound = true;
+    onCalendarChange(() => { if (state.currentRoute === "/track" && trackView === "calendar") { const v = document.querySelector("#app-view"); if (v) renderWorkbookTrack(v, state); } });
+  }
+  refreshActivities().then((changed) => { if (changed && state.currentRoute === "/track" && trackView === "calendar") renderWorkbookTrack(view, state); }).catch(() => {});
+}
+
 function renderWorkbookTrack(view, state) {
+  if (state.routeQuery?.get("view") === "cal") {
+    trackView = "calendar";
+    calWho = String(state.routeQuery.get("who") || "").toLowerCase();
+    state.routeQuery.delete("view");
+  }
+  if (trackView === "calendar") { renderCalendarView(view, state); return; }
   const myAll   = state.requests.filter((item) => isMine(item, state));
   const deptAll = state.requests;
 
@@ -263,6 +316,7 @@ function renderWorkbookTrack(view, state) {
     <section class="content-section track-workbook">
       <div class="section-header">
         <h2>ติดตามงาน <span class="requester-result-count">งานปัจจุบัน ${currentCount} รายการ</span></h2>
+        ${viewToggleHtml()}
       </div>
       ${pendingBannerHtml()}
       ${mgrBannerHtml()}
@@ -431,6 +485,7 @@ function renderWorkbookTrack(view, state) {
   hydrateRequesterFiles(view); // ชื่อไฟล์ที่ผู้ร้องขอแนบ — โหลดเฉพาะแถวที่มองเห็น
 
   bindWorkbookEvents(view, state);
+  bindViewToggle(view, state);
   bindReviewInteractions(view, state);
 }
 
