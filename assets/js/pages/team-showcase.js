@@ -16,6 +16,8 @@ import { legacyRequests, loadLegacy, onLegacyChange } from "../services/legacy-s
 import { leaveActiveNow } from "../services/owner-service.js";
 import { openRequestDetail } from "./track.js";
 import { openModal } from "../components/modal.js";
+import { mountMiniCalendar } from "../components/work-calendar.js";
+import { onCalendarChange, refreshActivities } from "../services/calendar-service.js";
 
 const NO_WORKLOAD = [STATUS.MGR_REVIEW, STATUS.DELIVERED, STATUS.DONE, STATUS.CANCELLED, STATUS.REJECTED];
 const DELIVERED = [STATUS.DELIVERED, STATUS.DONE];
@@ -361,7 +363,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function renderTeamShowcase(state) {
   const section = document.createElement("section");
-  section.className = "team-showcase";
+  section.className = "team-showcase has-cal";
   section.setAttribute("aria-label", "ทีมงานฝ่ายเขียนแบบ");
   const requests = state.requests || [];
   // เข้าหน้าภาพรวมจากหน้าอื่น → เริ่มที่สไลด์ "ฝ่ายเขียนแบบ" เสมอ
@@ -388,6 +390,7 @@ export function renderTeamShowcase(state) {
       </div>
     </div>
     <div class="ts-body"></div>
+    <div class="ts-cal" aria-label="ปฏิทินกำหนดส่ง"></div>
     <div class="ts-cards"></div>
     <div class="ts-nav">
       <button type="button" class="ts-arrow" data-ts-step="-1" aria-label="ก่อนหน้า">‹</button>
@@ -423,6 +426,16 @@ export function renderTeamShowcase(state) {
     cards.style.setProperty("--ts-cols", cols);
     cards.style.setProperty("--ts-row-h", rows <= 2 ? "120px" : `${Math.floor((246 - (rows - 1) * 10) / rows)}px`);
   };
+  // ปฏิทินย่อ — ตามคนในสไลด์ (สไลด์ฝ่ายเขียนแบบ = ทั้งฝ่าย)
+  const calBox = section.querySelector(".ts-cal");
+  const renderCal = () => {
+    const slide = slides[ui.index];
+    mountMiniCalendar(calBox, {
+      who: slide.isTeam ? "all" : slide.key,
+      label: slide.isTeam ? "ทั้งฝ่าย" : String(slide.title || "").split(/\s+/)[0],
+      onOpenRequest: (no) => { const r = requests.find((x) => x.requestNo === no); if (r) openRequestDetail(r); },
+    });
+  };
   const renderNav = () => {
     section.querySelector(".ts-progress i").style.width = `${((ui.index + 1) / slides.length) * 100}%`;
     section.querySelector(".ts-number").textContent = pad(ui.index + 1);
@@ -435,6 +448,7 @@ export function renderTeamShowcase(state) {
     body.innerHTML = slideBody(slide);
     renderCards();
     renderNav();
+    renderCal();
   };
 
   /** เปลี่ยนสไลด์: เนื้อหาเลื่อนออก-เข้า + รูปพื้นหลังค่อยๆ ซ้อนทับ (crossfade) — รูปถูกโหลดไว้ล่วงหน้าแล้ว */
@@ -500,6 +514,7 @@ export function renderTeamShowcase(state) {
     body.innerHTML = slideBody(slide);
     renderCards();
     renderNav();
+    renderCal();
     body.classList.remove("is-leaving");
     cards.classList.remove("is-leaving");
     body.classList.add("is-entering");
@@ -570,6 +585,10 @@ export function renderTeamShowcase(state) {
 
   renderAll();
   restart();
+
+  // กิจกรรมเพิ่ม/แก้ไข หรือมีข้อมูลใหม่ → วาดปฏิทินย่อใหม่
+  const offCal = onCalendarChange(() => { if (!section.isConnected) { offCal(); return; } renderCal(); });
+  refreshActivities().then((changed) => { if (changed && section.isConnected) renderCal(); }).catch(() => {});
 
   // ป้ายวันลาเปลี่ยนตามเวลา (เช่น ลาครึ่งวันเช้าหายหลังเที่ยง) — ตรวจทุกนาที วาดใหม่เฉพาะเมื่อป้ายเปลี่ยน
   const leaveSig = () => slides.map((sl) => leaveLabel(sl)).join("|");

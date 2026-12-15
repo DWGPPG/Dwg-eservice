@@ -10,6 +10,7 @@ import { STATUS } from "../../../config/schema.js";
 import { state } from "../state.js";
 import { toDateKey } from "./due-date.js";
 import { getDrawingTeamMembers } from "./team-service.js";
+import { activityFactor } from "./calendar-service.js";
 
 export const WORKLOAD_DUE_KEY = "workloadDueDay"; // "ปกติสูงสุด,ปานกลางสูงสุด" เช่น "3,4"
 export const WORKLOAD_OPEN_KEY = "workloadOpen";  // เช่น "8,12"
@@ -51,8 +52,12 @@ export function levelOf(count, [normal, medium], factor = 1) {
   return "high";
 }
 
-/** สัดส่วนเวลาทำงานในวันนั้น ตามวันลา (เต็มวัน 0 · ครึ่งวัน/ช่วงเวลา 0.5) */
+/** สัดส่วนเวลาทำงานในวันนั้น — วันลา (เต็มวัน 0 · ครึ่งวัน 0.5) และกิจกรรมในปฏิทินที่ทีมเห็น (ทั้งวัน/≥3 ชม. 0.5) */
 export function workFactor(email, dateKey) {
+  return Math.min(leaveFactor(email, dateKey), activityFactor(email, dateKey));
+}
+
+function leaveFactor(email, dateKey) {
   const row = (state.masterData?.staffLeave || []).find((l) => {
     if (norm(l.Email) !== norm(email)) return false;
     const s = toDateKey(l.LeaveStart); const e = toDateKey(l.LeaveEnd || l.LeaveStart);
